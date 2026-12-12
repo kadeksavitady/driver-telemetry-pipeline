@@ -1,0 +1,4 @@
+,accuracy,balanced_accuracy,precision_macro,recall_macro,f1_macro
+Decision Tree,1.0,1.0,1.0,1.0,1.0
+Random Forest,1.0,1.0,1.0,1.0,1.0
+Logistic Regression,0.9996666666666667,0.9996666666666667,0.9996669996669997,0.9996666666666667,0.9996666665833333

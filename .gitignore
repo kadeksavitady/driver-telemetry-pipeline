@@ -55,7 +55,9 @@ logs/*
 *.log
 
 # Reports and model artifacts
-models/
+models/*
+!models/driver_behavior_classifier.joblib
+!models/model_metadata.json
 artifacts/
 
 # Operating system

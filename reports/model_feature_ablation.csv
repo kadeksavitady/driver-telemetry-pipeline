@@ -1,0 +1,4 @@
+scenario,feature_count,train_accuracy_mean,test_accuracy_mean,test_accuracy_std,train_balanced_accuracy_mean,test_balanced_accuracy_mean,test_balanced_accuracy_std,train_precision_macro_mean,test_precision_macro_mean,test_precision_macro_std,train_recall_macro_mean,test_recall_macro_mean,test_recall_macro_std,train_f1_macro_mean,test_f1_macro_mean,test_f1_macro_std
+All features,9,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0
+Without reaction_time,8,1.0,0.9971666666666668,0.00045946829173633847,1.0,0.9971666666666665,0.0004594682917363223,1.0,0.9971670402574798,0.00045894603418801397,1.0,0.9971666666666665,0.0004594682917363223,1.0,0.9971662140799822,0.00045971281650954626
+reaction_time only,1,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0

@@ -1,0 +1,32 @@
+{
+    "model_name": "Random Forest",
+    "target": "behavior_label",
+    "features": [
+        "speed_kmph",
+        "accel_x",
+        "accel_y",
+        "brake_pressure",
+        "steering_angle",
+        "throttle",
+        "lane_deviation",
+        "headway_distance"
+    ],
+    "excluded_features": [
+        "reaction_time",
+        "phone_usage",
+        "speed_category",
+        "time_headway_sec",
+        "total_g_force"
+    ],
+    "n_estimators": 300,
+    "random_state": 42,
+    "training_observations": 30000,
+    "evaluation_method": "Stratified 5-Fold Out-of-Fold Evaluation",
+    "evaluation_metrics": {
+        "accuracy": 0.9988333333333334,
+        "balanced_accuracy": 0.9988333333333334,
+        "precision_macro": 0.9988332992982506,
+        "recall_macro": 0.9988333333333334,
+        "f1_macro": 0.9988331647833303
+    }
+}

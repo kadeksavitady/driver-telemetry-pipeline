@@ -1,0 +1,4 @@
+model,train_accuracy_mean,test_accuracy_mean,test_accuracy_std,train_balanced_accuracy_mean,test_balanced_accuracy_mean,test_balanced_accuracy_std,train_precision_macro_mean,test_precision_macro_mean,test_precision_macro_std,train_recall_macro_mean,test_recall_macro_mean,test_recall_macro_std,train_f1_macro_mean,test_f1_macro_mean,test_f1_macro_std
+Logistic Regression,0.9999333333333332,0.9999333333333332,8.164965809276361e-05,0.9999333333333332,0.9999333333333335,8.164965809270921e-05,0.999933347913282,0.9999333666500083,8.160885366595688e-05,0.9999333333333332,0.9999333333333335,8.164965809270921e-05,0.999933333332487,0.9999333333291667,8.164966319592207e-05
+Decision Tree,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0
+Random Forest,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0,1.0,1.0,0.0
