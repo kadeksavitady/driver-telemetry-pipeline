@@ -5,76 +5,257 @@
 | Atribut | Keterangan |
 |---|---|
 | Nama Proyek | Driver Telemetry Pipeline |
-| Domain | Transportasi / Telemetri Kendaraan |
-| Nama Dataset | Vehicle Telemetry for Driver Behavior Analysis |
-| Sumber Dataset | Kaggle |
-| File Sumber | Driver_Behavior.csv |
-| Jumlah Baris | 30.000 |
-| Jumlah Kolom | 11 |
-| Variabel Target | behavior_label |
-| Jenis Klasifikasi | Klasifikasi Multikelas |
+| Domain | Transportasi dan telemetri kendaraan |
+| Dataset | Vehicle Telemetry for Driver Behavior Analysis |
+| File Sumber | `Driver_Behavior.csv` |
+| Jumlah Observasi | 30.000 baris |
+| Jumlah Kolom Sumber | 11 kolom |
+| Variabel Target | `behavior_label` |
+| Jenis Analisis | Exploratory Data Analysis dan klasifikasi multikelas |
 
-Driver Telemetry Pipeline merupakan proyek pengembangan
-alur pemrosesan data secara menyeluruh (end-to-end data
-processing workflow) untuk mengolah data telemetri kendaraan
-dan melakukan klasifikasi perilaku pengemudi.
+Driver Telemetry Pipeline merupakan proyek end-to-end data processing workflow untuk mengolah data telemetri kendaraan menjadi data yang siap dianalisis dan digunakan dalam pemodelan klasifikasi perilaku pengemudi.
 
-Sistem dirancang untuk mengolah data mentah melalui proses
-ingestion, validasi, pembersihan, transformasi, dan
-penyimpanan ke dalam basis data analitik.
+Sistem mengintegrasikan proses ingestion, validasi, transformasi, penyimpanan data, analisis eksploratif, dan machine learning. Proses utama diatur menggunakan Apache Airflow, sedangkan DuckDB digunakan sebagai basis data analitik.
 
-Data yang telah diproses selanjutnya digunakan untuk
-analisis eksploratif, visualisasi, serta pengembangan
-model klasifikasi perilaku pengemudi.
+Kategori perilaku yang dianalisis terdiri atas:
 
-Kategori perilaku yang menjadi variabel target meliputi:
+- `Safe`: perilaku berkendara aman.
+- `Aggressive`: perilaku berkendara agresif.
+- `Distracted`: perilaku berkendara terdistraksi.
 
-- Safe: perilaku berkendara aman.
-- Aggressive: perilaku berkendara agresif.
-- Distracted: perilaku berkendara yang terdistraksi.
+## 2. Tujuan Sistem
 
-## 2. Tujuan Perancangan Sistem
+Sistem dikembangkan untuk:
 
-Sistem dirancang untuk mencapai beberapa tujuan berikut:
-
-1. Menerapkan proses ingestion data secara modular
-   dan dapat dijalankan ulang tanpa menghasilkan duplikasi.
-2. Menambahkan metadata teknis untuk mendukung
-   penelusuran asal-usul dan riwayat pemrosesan data.
-3. Melakukan validasi terhadap struktur, tipe, dan
-   kualitas data.
-4. Memisahkan data tidak valid melalui mekanisme karantina.
-5. Melakukan pembersihan dan pembentukan fitur turunan.
+1. Membangun pipeline pemrosesan data secara modular.
+2. Menerapkan ingestion dengan identifikasi sumber dan checksum.
+3. Melakukan validasi struktur dan kualitas data.
+4. Memisahkan data valid dan tidak valid melalui mekanisme quarantine.
+5. Melakukan pembersihan dan feature engineering.
 6. Menyimpan hasil pemrosesan dalam format Parquet.
-7. Membangun basis data analitik menggunakan DuckDB.
-8. Menerapkan pemodelan data dimensional dengan Star Schema.
-9. Mengatur pelaksanaan workflow menggunakan Apache Airflow.
-10. Menerapkan pengujian otomatis dan mekanisme pemulihan
-    ketika terjadi kegagalan.
-11. Menghasilkan analisis dan model klasifikasi perilaku
-    pengemudi berdasarkan data telemetri.
+7. Membangun data warehouse menggunakan DuckDB.
+8. Menerapkan pemodelan dimensional dengan Star Schema.
+9. Mengorkestrasi workflow menggunakan Apache Airflow.
+10. Menghasilkan analisis eksploratif dan visualisasi data.
+11. Mengembangkan dan mengevaluasi model klasifikasi perilaku pengemudi.
+12. Menerapkan pengujian otomatis dan continuous integration.
 
-## 3. Teknologi yang Digunakan
+## 3. Arsitektur dan Alur Pemrosesan
 
-| Komponen | Teknologi | Fungsi |
+Pipeline utama terdiri atas empat tahapan yang dijalankan secara berurutan.
+
+```mermaid
+flowchart TD
+    A["Raw Dataset<br/>Driver_Behavior.csv"]
+    B["Ingestion<br/>Bronze Layer"]
+    C["Validation<br/>Valid Data & Quarantine"]
+    D["Transformation<br/>Silver Layer"]
+    E["Loading<br/>DuckDB Warehouse"]
+    F["Exploratory Data Analysis"]
+    G["Machine Learning<br/>Model Training & Evaluation"]
+    H["Reports, Visualizations<br/>and Model Artifacts"]
+
+    A --> B --> C --> D --> E
+    E --> F --> H
+    E --> G --> H
+```
+
+### 3.1 Ingestion
+
+Tahap ingestion membaca dataset sumber dan menyimpannya ke Bronze Layer dalam format Parquet.
+
+Proses ini juga mencatat metadata, antara lain:
+
+- Batch ID.
+- Waktu ingestion.
+- Nama file sumber.
+- Checksum SHA-256.
+- Nomor baris sumber.
+
+Mekanisme identifikasi batch berdasarkan checksum digunakan untuk mendukung idempotency sehingga pemrosesan ulang file yang sama tidak menghasilkan batch duplikat.
+
+### 3.2 Validation
+
+Tahap validation memeriksa struktur, tipe data, nilai, dan kesesuaian atribut dengan aturan validasi yang ditentukan.
+
+Hasil validasi dipisahkan menjadi:
+
+- **Validated Data:** observasi yang memenuhi aturan validasi.
+- **Quarantine Data:** observasi yang tidak memenuhi aturan validasi.
+
+Data yang ditolak dilengkapi informasi alasan penolakan (`rejection_reason`) untuk mendukung penelusuran kualitas data.
+
+### 3.3 Transformation
+
+Tahap transformation melakukan pembersihan data dan pembentukan fitur turunan.
+
+Fitur yang dihasilkan meliputi:
+
+| Fitur | Definisi |
+|---|---|
+| `speed_mps` | Konversi kecepatan dari km/jam menjadi m/s |
+| `time_headway_sec` | Estimasi waktu headway berdasarkan jarak dan kecepatan |
+| `total_g_force` | Magnitudo percepatan yang dinyatakan dalam satuan g |
+| `speed_category` | Kategori kecepatan Rendah, Sedang, dan Tinggi |
+
+Hasil transformasi disimpan dalam Silver Layer menggunakan format Parquet.
+
+Perhitungan `time_headway_sec` dan `total_g_force` menggunakan asumsi satuan pengukuran yang masih perlu diverifikasi berdasarkan dokumentasi dataset asli.
+
+Kategori kecepatan ditetapkan untuk kebutuhan analisis:
+
+- Rendah: kecepatan ≤ 50 km/jam.
+- Sedang: kecepatan > 50 hingga ≤ 70 km/jam.
+- Tinggi: kecepatan > 70 km/jam.
+
+Kategori tersebut merupakan pengelompokan analitis dalam proyek, bukan standar batas keselamatan berkendara.
+
+### 3.4 Loading
+
+Tahap loading memasukkan data hasil transformasi ke dalam DuckDB Warehouse.
+
+Penyimpanan menggunakan pendekatan Star Schema yang terdiri atas tabel fakta dan tabel dimensi.
+
+## 4. Arsitektur Data Warehouse
+
+Data warehouse menggunakan satu tabel fakta dan tiga tabel dimensi.
+
+| Tabel | Jenis | Fungsi |
 |---|---|---|
-| Lingkungan Pengembangan | WSL2 Ubuntu 24.04 | Lingkungan pengembangan |
-| Bahasa Pemrograman | Python 3.12 | Implementasi pipeline |
-| Version Control | Git dan GitHub | Pengelolaan versi kode |
-| Pengolahan Data | Pandas | Manipulasi data |
-| Penyimpanan Kolumnar | PyArrow dan Parquet | Penyimpanan data |
-| Basis Data Analitik | DuckDB | Penyimpanan analitik |
-| Orkestrasi Workflow | Apache Airflow | Pengaturan workflow |
-| Visualisasi Data | Matplotlib dan Seaborn | Visualisasi analisis |
-| Machine Learning | Scikit-learn | Klasifikasi perilaku |
-| Pengujian | Pytest | Pengujian otomatis |
-| Pemeriksaan Kode | Ruff | Pemeriksaan kualitas kode |
-| CI/CD | GitHub Actions | Otomatisasi pengujian |
+| `fact_driving_observation` | Fact | Menyimpan observasi telemetri kendaraan |
+| `dim_behavior` | Dimension | Menyimpan kategori perilaku pengemudi |
+| `dim_speed_category` | Dimension | Menyimpan kategori kecepatan |
+| `dim_source_batch` | Dimension | Menyimpan informasi batch sumber data |
 
-Seluruh komponen dikembangkan dan dijalankan secara
-langsung pada lingkungan WSL2 Ubuntu menggunakan
-Python virtual environment tanpa Docker.
+Tabel fakta menghubungkan observasi dengan tabel dimensi melalui foreign key.
 
-Lingkungan Python untuk pemrosesan data dan Apache Airflow
-akan dikelola secara terpisah untuk mengurangi potensi
-konflik dependency.
+Pendekatan ini mempermudah proses agregasi dan analisis berdasarkan kategori perilaku, kategori kecepatan, dan batch sumber.
+
+## 5. Analisis dan Pemodelan
+
+Data yang telah dimuat ke DuckDB digunakan untuk dua kegiatan lanjutan.
+
+### 5.1 Exploratory Data Analysis
+
+Analisis eksploratif dilakukan untuk memahami karakteristik data dan hubungan antaratribut.
+
+Analisis mencakup:
+
+- Distribusi kategori perilaku pengemudi.
+- Statistik deskriptif fitur numerik.
+- Distribusi kategori kecepatan berdasarkan perilaku.
+- Hubungan penggunaan ponsel dengan kategori perilaku.
+
+Hasil analisis disimpan dalam bentuk CSV dan visualisasi PNG pada direktori `reports/`.
+
+### 5.2 Machine Learning
+
+Pemodelan dilakukan untuk mengklasifikasikan perilaku pengemudi berdasarkan atribut telemetri kendaraan.
+
+Tahapan pemodelan meliputi:
+
+1. Persiapan fitur dan variabel target.
+2. Perbandingan beberapa algoritma klasifikasi.
+3. Evaluasi menggunakan Stratified 5-Fold Cross-Validation.
+4. Analisis feature importance.
+5. Pelatihan model final.
+6. Penyimpanan model dan metadata.
+
+Model final yang digunakan adalah Random Forest Classifier dengan 300 estimator dan delapan fitur masukan.
+
+Fitur `reaction_time` dan `phone_usage` tidak digunakan pada model final karena ditemukan hubungan yang sangat kuat dengan label target pada analisis awal. Keputusan ini dilakukan untuk mengurangi risiko model memanfaatkan pola yang berpotensi menyebabkan data leakage.
+
+## 6. Orkestrasi Workflow
+
+Apache Airflow digunakan untuk mengatur urutan eksekusi pipeline.
+
+| Konfigurasi | Nilai |
+|---|---|
+| DAG ID | `driver_telemetry_pipeline` |
+| Task | ingestion, validation, transformation, loading |
+| Jadwal | Setiap hari pukul 02.00 |
+| Timezone | Asia/Jakarta |
+| Retry | 1 kali |
+| Retry Delay | 5 menit |
+| Max Active Runs | 1 |
+
+Setiap task meneruskan informasi lokasi output kepada task berikutnya melalui XCom.
+
+Sistem juga menggunakan callback untuk mencatat informasi kegagalan task sebagai bagian dari mekanisme monitoring dan pemulihan workflow.
+
+## 7. Pengujian dan Continuous Integration
+
+Pengujian dilakukan menggunakan Pytest untuk memeriksa fungsi pipeline, analisis, pemodelan, dan konfigurasi DAG.
+
+Pemeriksaan kualitas kode dilakukan menggunakan Ruff.
+
+GitHub Actions digunakan untuk menjalankan pemeriksaan secara otomatis ketika terdapat push atau pull request ke repository.
+
+Workflow CI mencakup:
+
+- Instalasi dependency.
+- Pemeriksaan kompatibilitas dependency.
+- Pemeriksaan kualitas kode menggunakan Ruff.
+- Eksekusi pengujian otomatis menggunakan Pytest.
+
+## 8. Teknologi yang Digunakan
+
+| Komponen | Teknologi |
+|---|---|
+| Lingkungan Pengembangan | WSL2 Ubuntu 24.04 |
+| Bahasa Pemrograman | Python 3.12 |
+| Version Control | Git dan GitHub |
+| Data Processing | Pandas dan NumPy |
+| Penyimpanan Kolumnar | PyArrow dan Parquet |
+| Data Warehouse | DuckDB |
+| Workflow Orchestration | Apache Airflow 3.4.1 |
+| Exploratory Data Analysis | Pandas, Matplotlib, Seaborn |
+| Machine Learning | Scikit-learn |
+| Model Serialization | Joblib |
+| Unit Testing | Pytest |
+| Code Quality | Ruff |
+| Continuous Integration | GitHub Actions |
+
+Pengembangan dilakukan secara lokal pada WSL2 Ubuntu menggunakan Python virtual environment tanpa Docker.
+
+## 9. Struktur Direktori Proyek
+
+```text
+driver-telemetry-pipeline/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── dags/
+│   └── driver_telemetry_dag.py
+├── data/
+│   ├── raw/
+│   ├── bronze/
+│   ├── validated/
+│   ├── silver/
+│   └── quarantine/
+├── docs/
+│   ├── architecture.md
+│   ├── data_dictionary.md
+│   └── dataset_metadata.md
+├── models/
+│   ├── driver_behavior_classifier.joblib
+│   └── model_metadata.json
+├── reports/
+│   ├── figures/
+│   └── *.csv
+├── src/
+│   ├── analytics/
+│   ├── ingestion/
+│   ├── loading/
+│   ├── modeling/
+│   ├── transformation/
+│   └── validation/
+├── tests/
+│   ├── dags/
+│   └── unit/
+├── warehouse/
+├── requirements.txt
+└── requirements-dev.txt
+```
+
+File data mentah, hasil pemrosesan lokal, database DuckDB, dan log operasional tidak seluruhnya disertakan dalam repository. Direktori dan file yang dikecualikan mengikuti konfigurasi `.gitignore`.

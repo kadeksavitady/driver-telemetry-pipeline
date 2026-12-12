@@ -8,15 +8,16 @@
 | File Sumber | Driver_Behavior.csv |
 | Format File | CSV |
 | Jumlah Baris | 30.000 |
-| Jumlah Kolom | 11 |
+| Jumlah Kolom Sumber | 11 |
 | Variabel Target | behavior_label |
 | Jenis Klasifikasi | Klasifikasi Multikelas |
 
-Dokumentasi ini menjelaskan nama kolom, tipe data,
-deskripsi, satuan pengukuran, dan fungsi setiap atribut
-yang terdapat dalam dataset.
+Dokumentasi ini menjelaskan struktur kolom dataset sumber,
+tipe data, deskripsi atribut, satuan pengukuran, fitur
+turunan, serta penggunaannya dalam proses analisis dan
+pemodelan.
 
-## 2. Definisi Setiap Kolom
+## 2. Definisi Kolom Dataset Sumber
 
 ### 2.1 Dinamika Kendaraan
 
@@ -84,11 +85,12 @@ yang telah tersertifikasi.
 | Safe | 10.000 | 33,33% |
 | Aggressive | 10.000 | 33,33% |
 | Distracted | 10.000 | 33,33% |
-| Total | 30.000 | 100% |
+| **Total** | **30.000** | **100%** |
 
 Ketiga kategori perilaku memiliki jumlah data yang sama,
 sehingga distribusi kelas target dalam dataset tergolong
-seimbang.
+seimbang. Distribusi ini belum tentu mencerminkan
+proporsi perilaku pengemudi di dunia nyata.
 
 ## 5. Pengelompokan Atribut
 
@@ -99,34 +101,74 @@ seimbang.
 | Konteks Berkendara | lane_deviation, phone_usage, headway_distance, reaction_time |
 | Variabel Target | behavior_label |
 
-## 6. Rencana Feature Engineering
+## 6. Fitur Turunan (Feature Engineering)
 
-Pada tahap transformasi, beberapa fitur turunan direncanakan
-untuk menghasilkan informasi tambahan dari atribut sumber.
+Pada tahap transformasi, beberapa fitur turunan dihasilkan
+dari atribut dataset sumber untuk memberikan informasi
+tambahan bagi analisis.
 
 | Fitur Turunan | Rumus/Definisi | Tujuan |
 |---|---|---|
 | speed_mps | speed_kmph / 3.6 | Mengubah kecepatan dari km/jam menjadi m/s |
-| time_headway_sec | headway_distance / speed_mps | Memperkirakan waktu antara kendaraan |
-| total_g_force | sqrt(accel_x^2 + accel_y^2) / 9.80665 | Memperkirakan besar percepatan dalam satuan g |
+| time_headway_sec | headway_distance / speed_mps | Memperkirakan waktu headway |
+| total_g_force | sqrt(accel_x² + accel_y²) / 9.80665 | Menghitung besar percepatan relatif terhadap gravitasi |
 | speed_category | Pengelompokan berdasarkan speed_kmph | Mengelompokkan observasi berdasarkan kategori kecepatan |
 
-Asumsi perhitungan:
+### 6.1 Kategori Kecepatan
 
-1. Perhitungan total_g_force memerlukan accel_x dan
-   accel_y dalam satuan m/s².
+Pengelompokan kecepatan yang digunakan dalam proses
+transformasi adalah:
 
-2. Perhitungan time_headway_sec memerlukan
-   headway_distance dalam meter dan speed_mps bernilai positif.
+| Kategori | Rentang Kecepatan |
+|---|---|
+| Rendah | ≤ 50 km/jam |
+| Sedang | > 50 hingga ≤ 70 km/jam |
+| Tinggi | > 70 km/jam |
 
-3. Batas kategori speed_category perlu ditentukan
-   berdasarkan pertimbangan analitis dan didokumentasikan
-   sebelum implementasi.
+Batas tersebut merupakan pengelompokan untuk kebutuhan
+analisis eksploratif dan bukan batas keselamatan berkendara
+yang bersifat resmi.
 
-4. Satuan dan definisi seluruh atribut sensor harus
-   diverifikasi berdasarkan dokumentasi dataset asli.
+### 6.2 Asumsi Perhitungan
 
-## 7. Hasil Pengamatan Kualitas Data Awal
+1. Perhitungan total_g_force mengasumsikan accel_x dan
+   accel_y menggunakan satuan m/s².
+2. Perhitungan time_headway_sec mengasumsikan
+   headway_distance menggunakan satuan meter dan
+   speed_mps bernilai positif.
+3. Satuan dan definisi atribut sensor masih perlu
+   diverifikasi berdasarkan dokumentasi sumber dataset.
+
+Hasil fitur turunan digunakan pada tahap analisis dan
+tidak mengubah struktur 11 kolom pada dataset sumber.
+
+## 7. Fitur untuk Pemodelan
+
+Model klasifikasi final menggunakan delapan fitur berikut:
+
+| No. | Fitur |
+|---:|---|
+| 1 | speed_kmph |
+| 2 | accel_x |
+| 3 | accel_y |
+| 4 | brake_pressure |
+| 5 | steering_angle |
+| 6 | throttle |
+| 7 | lane_deviation |
+| 8 | headway_distance |
+
+Fitur reaction_time dan phone_usage tidak digunakan dalam
+model final. Hasil eksplorasi menunjukkan hubungan yang
+sangat kuat antara kedua atribut tersebut dengan label
+perilaku. Kondisi ini perlu diperhatikan karena berpotensi
+menimbulkan target leakage dan membuat evaluasi model
+terlihat terlalu optimistis.
+
+Fitur turunan speed_category, time_headway_sec, dan
+total_g_force juga tidak digunakan sebagai prediktor
+dalam model final.
+
+## 8. Hasil Pengamatan Kualitas Data Awal
 
 Berdasarkan pemeriksaan awal file sumber:
 
@@ -141,21 +183,24 @@ Berdasarkan pemeriksaan awal file sumber:
 Pemeriksaan ini merupakan profiling awal dan belum
 menggantikan validasi kualitas data pada pipeline.
 
-## 8. Pertimbangan Validasi Kualitas Data
+## 9. Validasi Kualitas Data
 
-Aturan validasi yang direncanakan meliputi:
+Pipeline melakukan pemeriksaan kualitas data sebelum
+data dilanjutkan ke tahap transformasi.
 
-- Seluruh kolom wajib harus tersedia.
-- Atribut numerik harus memiliki tipe data yang sesuai.
-- Nilai numerik harus berupa angka yang valid dan terbatas.
-- phone_usage hanya boleh berisi nilai 0 atau 1.
-- behavior_label harus termasuk kategori yang diterima.
-- Batas fisik sensor harus didasarkan pada satuan dan
-  definisi pengukuran yang telah diverifikasi.
-- Data tidak valid harus disimpan dalam karantina
-  bersama rejection_reason.
+Pemeriksaan mencakup:
 
-## 9. Keterbatasan Dataset
+- Kelengkapan kolom yang diwajibkan.
+- Kesesuaian tipe data atribut.
+- Validitas nilai numerik.
+- Validitas nilai phone_usage (0 atau 1).
+- Validitas kategori behavior_label.
+- Pemisahan data valid dan data yang ditolak.
+
+Data yang tidak memenuhi aturan validasi dipisahkan
+ke dalam karantina beserta informasi alasan penolakannya.
+
+## 10. Keterbatasan Dataset
 
 1. Dataset tidak menyediakan identitas pengemudi.
 2. Dataset tidak menyediakan identitas kendaraan.
@@ -168,10 +213,12 @@ Aturan validasi yang direncanakan meliputi:
 7. Metode pembentukan dataset perlu diperiksa melalui
    dokumentasi sumber.
 
-## 10. Catatan Dokumentasi
+## 11. Catatan Dokumentasi
 
 Data dictionary ini digunakan sebagai acuan dalam
-memahami struktur dan karakteristik dataset.
+memahami struktur dan karakteristik dataset selama
+proses ingestion, validation, transformation, analytics,
+dan modeling.
 
 Nilai minimum dan maksimum yang teramati digunakan
 untuk profiling awal dan tidak secara otomatis menjadi
