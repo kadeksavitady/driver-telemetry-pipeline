@@ -55,9 +55,6 @@ logs/*
 *.log
 
 # Reports and model artifacts
-reports/figures/*
-!reports/figures/.gitkeep
-
 models/
 artifacts/
 

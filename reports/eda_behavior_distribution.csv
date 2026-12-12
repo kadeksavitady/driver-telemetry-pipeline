@@ -1,0 +1,4 @@
+behavior_label,total_observations,percentage
+Safe,10000,33.33
+Aggressive,10000,33.33
+Distracted,10000,33.33
