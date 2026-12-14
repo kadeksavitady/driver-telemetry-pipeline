@@ -4,9 +4,16 @@ Proyek ini merupakan implementasi **Data Processing Workflow** untuk mengolah da
 
 Pipeline mencakup proses ingestion, validation, transformation, loading, exploratory data analysis (EDA), serta pemodelan klasifikasi perilaku pengemudi.
 
-## 1. Tujuan Proyek
+## 1. Tujuan Proyek dan Pertanyaan Analitik
 
 Membangun alur pengolahan data yang terstruktur dan terotomatisasi, mulai dari data mentah hingga menghasilkan data warehouse, laporan analisis, dan model klasifikasi perilaku pengemudi.
+
+**Pertanyaan Analitik Utama:**
+> Bagaimana karakteristik telemetri kendaraan dapat digunakan untuk membedakan dan mengklasifikasikan perilaku pengemudi ke dalam kategori `Safe`, `Aggressive`, dan `Distracted`?
+
+Sub-pertanyaan yang dijawab oleh pipeline dan analisis:
+1. Bagaimana perbedaan profil kecepatan, percepatan (`total_g_force`), tekanan rem, penyimpangan jalur, dan jarak iring antar kategori perilaku?
+2. Bagaimana dampak pengucualian fitur berpotensi *target leakage* (`reaction_time` dan `phone_usage`) terhadap performa model klasifikasi?
 
 Kategori perilaku yang dianalisis:
 - Safe
@@ -17,13 +24,14 @@ Kategori perilaku yang dianalisis:
 
 Dataset yang digunakan adalah **Vehicle Telemetry for Driver Behavior Analysis** dari Kaggle.
 
-Sumber: https://www.kaggle.com/datasets/sonalshinde123/vehicle-telemetry-for-driver-behavior-analysis
-
-Informasi dataset:
-- Jumlah data: 30.000 baris
-- Jumlah kolom sumber: 11
-- Jumlah kategori target: 3
-- Distribusi kelas: masing-masing 10.000 baris
+- **Tautan sumber:** https://www.kaggle.com/datasets/sonalshinde123/vehicle-telemetry-for-driver-behavior-analysis/data
+- **Pemilik / Penerbit:** Sonal Shinde (`sonalshinde123`)
+- **Lisensi:** CC0: Public Domain
+- **Versi / Pembaruan:** Versi 1 (`lastUpdated`: `2026-01-14T06:35:55.4Z`, dataset sintetis statis)
+- **Tanggal Akses / Unduh:** 12 Desember 2026 (`Driver_Behavior.csv`, `5.414.934` byte)
+- **Unit Observasi:** Satu baris merepresentasikan satu observasi telemetri kendaraan sesaat tanpa ID pengemudi/kendaraan/trip dan tanpa timestamp kejadian asli.
+- **Jumlah data:** 30.000 baris, 11 kolom sumber, 3 kelas target seimbang (masing-masing 10.000 baris).
+- **Sampel data di repository:** `data/sample/Driver_Behavior_sample.csv` (300 baris terstratifikasi, 100 baris per kelas, dapat dibagikan sesuai lisensi CC0).
 
 Dataset memuat informasi kecepatan, akselerasi, tekanan rem, sudut kemudi, penggunaan throttle, penyimpangan jalur, penggunaan ponsel, jarak kendaraan di depan, waktu reaksi, dan label perilaku.
 
@@ -41,6 +49,10 @@ Orkestrasi dilakukan menggunakan Apache Airflow melalui DAG `driver_telemetry_pi
 Alur pipeline:
 
 `Ingestion → Validation → Transformation → Loading`
+
+**Idempotency & Dampak Cleaning:**
+- Setiap tahap dilengkapi pemeriksaan integritas berbasis SHA-256 sehingga eksekusi ulang pada input yang sama berstatus `skipped`, sedangkan tahap Loading melakukan penghapusan dan pemuatan ulang per `batch_id` dalam transaksi DuckDB agar jumlah baris `fact_driving_observation` tetap `30.000` tanpa duplikasi.
+- Pemeriksaan data sumber menunjukkan `0` missing value, `0` duplikasi penuh, dan `0` baris quarantine (`30.000` baris lolos ke Silver). Outlier numerik yang finite dan memenuhi kontrak domain tetap dipertahankan (tidak dihapus/di-clip) agar distribusi alami profil perilaku tetap terjaga untuk EDA dan Random Forest.
 
 ## 4. Teknologi
 
@@ -149,7 +161,7 @@ Pengujian dilakukan menggunakan Pytest untuk memeriksa fungsi pengolahan data, a
 Pemeriksaan kualitas kode menggunakan Ruff, sedangkan GitHub Actions menjalankan proses pemeriksaan secara otomatis ketika perubahan dikirim ke repositori.
 
 Hasil pengujian terakhir:
-- 27 test passed.
+- 31 test passed (termasuk 4 uji idempotency pipeline).
 - Ruff: All checks passed.
 
 ## 10. Dokumentasi
@@ -159,6 +171,7 @@ Dokumentasi tambahan tersedia pada direktori `docs/`:
 - `architecture.md` — arsitektur dan alur pipeline.
 - `dataset_metadata.md` — informasi dan metadata dataset.
 - `data_dictionary.md` — penjelasan kolom dan fitur dataset.
+- `final_report.md` — laporan akhir ringkas dan checklist luaran proyek.
 
 ## 11. Menjalankan Proyek
 
@@ -231,7 +244,7 @@ Jalankan pengujian menggunakan Pytest:
 python -m pytest -v
 ```
 
-Hasil pengujian terakhir menunjukkan 27 test berhasil dijalankan.
+Hasil pengujian terakhir menunjukkan 31 test berhasil dijalankan (termasuk pengujian idempotency end-to-end).
 
 ### C. Menjalankan dengan Docker Compose
 

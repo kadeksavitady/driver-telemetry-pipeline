@@ -40,6 +40,7 @@ data/quarantine/*
 
 data/sample/*
 !data/sample/.gitkeep
+!data/sample/Driver_Behavior_sample.csv
 
 # Database and generated files
 warehouse/*

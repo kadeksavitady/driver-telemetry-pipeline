@@ -12,6 +12,7 @@
 | Jumlah Kolom Sumber | 11 kolom |
 | Variabel Target | `behavior_label` |
 | Jenis Analisis | Exploratory Data Analysis dan klasifikasi multikelas |
+| Pertanyaan Analitik Utama | Bagaimana karakteristik telemetri kendaraan membedakan perilaku Safe, Aggressive, dan Distracted? |
 
 Driver Telemetry Pipeline merupakan proyek end-to-end data processing workflow untuk mengolah data telemetri kendaraan menjadi data yang siap dianalisis dan digunakan dalam pemodelan klasifikasi perilaku pengemudi.
 
@@ -215,8 +216,9 @@ Workflow CI mencakup:
 | Unit Testing | Pytest |
 | Code Quality | Ruff |
 | Continuous Integration | GitHub Actions |
+| Container & Deployment | Docker dan Docker Compose |
 
-Pengembangan dilakukan secara lokal pada WSL2 Ubuntu menggunakan Python virtual environment tanpa Docker.
+Pengembangan dijalankan pada WSL2 Ubuntu menggunakan Python 3.12 virtual environment serta dikemas untuk deployment yang dapat direproduksi menggunakan `Dockerfile` dan `docker-compose.yml` (Apache Airflow 3.4.1 + volume persisten DuckDB).
 
 ## 9. Struktur Direktori Proyek
 
@@ -236,7 +238,8 @@ driver-telemetry-pipeline/
 ├── docs/
 │   ├── architecture.md
 │   ├── data_dictionary.md
-│   └── dataset_metadata.md
+│   ├── dataset_metadata.md
+│   └── final_report.md
 ├── models/
 │   ├── driver_behavior_classifier.joblib
 │   └── model_metadata.json
