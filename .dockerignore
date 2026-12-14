@@ -1,0 +1,4 @@
+# Build context hanya memerlukan dua file ini
+*
+!Dockerfile
+!requirements-docker.txt

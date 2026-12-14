@@ -55,25 +55,31 @@ Alur pipeline:
 | Pytest | Pengujian |
 | Ruff | Pemeriksaan kualitas kode |
 | GitHub Actions | Continuous Integration |
+| Docker | Menyediakan lingkungan eksekusi berbasis container |
+| Docker Compose | Mengelola konfigurasi dan deployment layanan |
 
 ## 5. Struktur Proyek
 
 ```text
 driver-telemetry-pipeline/
-├── dags/             # DAG Apache Airflow
-├── data/             # Data pada setiap layer pipeline
-├── docs/             # Dokumentasi proyek
-├── models/           # Model klasifikasi dan metadata
-├── reports/          # Hasil EDA dan evaluasi model
+├── .dockerignore           # File yang dikecualikan dari build context
+├── dags/                   # DAG Apache Airflow
+├── data/                   # Data pada setiap layer pipeline
+├── docs/                   # Dokumentasi proyek
+├── Dockerfile              # Konfigurasi Docker image
+├── docker-compose.yml      # Konfigurasi deployment
+├── models/                 # Model klasifikasi dan metadata
+├── reports/                # Hasil EDA dan evaluasi model
+├── requirements-docker.txt # Dependensi khusus Docker
 ├── src/
-│   ├── analytics/    # Exploratory Data Analysis
-│   ├── ingestion/    # Proses pengambilan data
-│   ├── validation/   # Validasi kualitas data
-│   ├── transformation/ # Transformasi data
-│   ├── loading/      # Pemuatan ke data warehouse
-│   └── modeling/     # Pelatihan dan evaluasi model
-├── tests/            # Pengujian pipeline
-├── warehouse/        # Database DuckDB
+│   ├── analytics/          # Exploratory Data Analysis
+│   ├── ingestion/          # Proses pengambilan data
+│   ├── validation/         # Validasi kualitas data
+│   ├── transformation/     # Transformasi data
+│   ├── loading/            # Pemuatan ke data warehouse
+│   └── modeling/           # Pelatihan dan evaluasi model
+├── tests/                  # Pengujian pipeline
+├── warehouse/              # Database DuckDB
 ├── requirements.txt
 └── requirements-dev.txt
 ```
@@ -156,27 +162,199 @@ Dokumentasi tambahan tersedia pada direktori `docs/`:
 
 ## 11. Menjalankan Proyek
 
-Proyek dikembangkan menggunakan WSL2 Ubuntu dan Python virtual environment.
+Proyek dikembangkan menggunakan WSL2 Ubuntu, Python 3.12, dan Apache Airflow 3.4.1. Proyek dapat dijalankan secara lokal maupun menggunakan Docker Compose.
 
-Persiapan lingkungan:
+### A. Menjalankan Secara Lokal
+
+#### 1. Persiapan Lingkungan
+
+Buat dan aktifkan Python virtual environment:
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
 ```
 
-Tempatkan dataset `Driver_Behavior.csv` pada direktori data mentah sesuai konfigurasi proyek.
+Instal Apache Airflow dan dependensi proyek menggunakan constraint resmi:
 
-Untuk menjalankan pengujian:
+```bash
+AIRFLOW_VERSION=3.4.1
+PYTHON_VERSION=3.12
+
+CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+
+pip install "apache-airflow==${AIRFLOW_VERSION}" \
+"apache-airflow-providers-standard==1.22.1" \
+-r requirements-dev.txt \
+--constraint "${CONSTRAINT_URL}"
+```
+
+#### 2. Persiapan Dataset
+
+Tempatkan dataset `Driver_Behavior.csv` pada direktori data mentah:
+
+```text
+data/raw/Driver_Behavior.csv
+```
+
+#### 3. Menjalankan Pipeline
+
+Jalankan Apache Airflow menggunakan perintah:
+
+```bash
+airflow standalone
+```
+
+Buka Airflow Web UI melalui browser:
+
+`http://localhost:8080`
+
+Selanjutnya, buka DAG `driver_telemetry_pipeline` dan jalankan pipeline melalui Airflow UI.
+
+### B. Menjalankan Pengujian
+
+Pengujian dilakukan untuk memeriksa fungsi pipeline dan kualitas kode.
+
+#### 1. Pemeriksaan Kualitas Kode
+
+Jalankan Ruff untuk memeriksa kualitas kode:
 
 ```bash
 ruff check src dags tests
+```
+
+#### 2. Unit Test dan Data Quality Test
+
+Jalankan pengujian menggunakan Pytest:
+
+```bash
 python -m pytest -v
 ```
 
-Untuk menjalankan pipeline, aktifkan Apache Airflow dan jalankan DAG `driver_telemetry_pipeline` melalui Airflow UI.
+Hasil pengujian terakhir menunjukkan 27 test berhasil dijalankan.
+
+### C. Menjalankan dengan Docker Compose
+
+Docker Compose digunakan untuk menyediakan lingkungan eksekusi yang konsisten dan dapat direproduksi. Deployment menggunakan Docker image berbasis Apache Airflow 3.4.1 dan Python 3.12.
+
+#### 1. Prasyarat
+
+Pastikan perangkat telah memiliki:
+- Docker Engine atau Docker Desktop.
+- Docker Compose.
+- Dataset `Driver_Behavior.csv` pada direktori `data/raw/`.
+
+#### 2. Membangun Docker Image
+
+Jalankan perintah berikut dari direktori utama proyek:
+
+```bash
+docker compose build
+```
+
+Perintah ini membangun Docker image berdasarkan konfigurasi `Dockerfile` dan memasang dependensi yang ditentukan dalam `requirements-docker.txt`.
+
+#### 3. Inisialisasi Database Airflow
+
+Pada deployment pertama, buat direktori penyimpanan Airflow dan inisialisasi database metadata:
+
+```bash
+mkdir -p .airflow-docker
+docker compose run --rm --no-deps airflow airflow db migrate
+```
+
+Langkah migrasi ini hanya diperlukan pada inisialisasi pertama atau ketika terdapat perubahan skema database Airflow yang memerlukan migrasi.
+
+#### 4. Menjalankan Deployment
+
+Jalankan layanan Airflow menggunakan Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+Periksa status container:
+
+```bash
+docker compose ps
+```
+
+Pastikan container Airflow berada dalam kondisi berjalan.
+
+#### 5. Mengakses Airflow Web UI
+
+Buka alamat berikut melalui browser:
+
+`http://localhost:8080`
+
+Deployment dikonfigurasi menggunakan dua akun:
+- `airflow`
+- `kadek`
+
+Pada deployment baru, password kedua akun dibuat secara otomatis oleh SimpleAuthManager dan disimpan dalam file:
+
+```text
+.airflow-docker/simple_auth_manager_passwords.json.generated
+```
+
+Password dapat diperoleh melalui log startup Airflow ketika akun pertama kali dibuat:
+
+```bash
+docker compose logs airflow
+
+```
+
+Jangan membagikan atau mengunggah file kredensial ke repositori.
+
+#### 6. Menjalankan Pipeline
+
+Setelah berhasil masuk ke Airflow Web UI:
+
+1. Buka halaman DAGs.
+2. Cari DAG `driver_telemetry_pipeline`.
+3. Aktifkan DAG apabila masih dalam kondisi paused.
+4. Jalankan DAG melalui fitur Trigger.
+5. Pantau status setiap task melalui Grid View.
+
+Urutan proses pipeline:
+
+`Ingestion → Validation → Transformation → Loading`
+
+#### 7. Memantau dan Menghentikan Deployment
+
+Untuk memeriksa status container:
+
+```bash
+docker compose ps
+```
+
+Untuk melihat log Airflow:
+
+```bash
+docker compose logs -f airflow
+```
+
+Untuk menghentikan container:
+
+```bash
+docker compose stop
+```
+
+Untuk menjalankan kembali layanan:
+
+```bash
+docker compose up -d
+```
+
+Untuk melakukan restart container:
+
+```bash
+docker compose restart airflow
+```
+
+Data pipeline, database DuckDB, model, dan metadata Airflow disimpan melalui direktori yang di-mount ke container sehingga tetap tersedia setelah container dihentikan atau direstart.
+
+**Catatan:** Deployment menggunakan Airflow Standalone, SQLite, dan SimpleAuthManager yang ditujukan untuk pengembangan, pengujian, dan demonstrasi lokal, bukan lingkungan produksi.
 
 ## 12. Repositori
 

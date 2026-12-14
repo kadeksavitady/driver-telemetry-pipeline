@@ -1,6 +1,6 @@
 # Environment and secrets
 .env
-.env.*
+	.env.*
 !.env.example
 
 # Python
@@ -75,3 +75,4 @@ data/validated/*
 
 # Airflow local state and credentials
 .airflow/
+.airflow-docker/
